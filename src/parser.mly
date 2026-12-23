@@ -34,7 +34,8 @@ open Ast
 %token LESS_EQUAL
 %token GREATER_EQUAL
 
-(* Binary operator precedence: from lowest to highest
+(* In menhir, operators are defined in order of precedence from lowest to
+   highest. (Highest = binds tightest.)
 
    Refer to: https://en.cppreference.com/c/language/operator_precedence -- note
    that lowest precedence is at the bottom of this list so the order is reversed
@@ -53,8 +54,8 @@ open Ast
 %left STAR SLASH PERCENT (* 3 *)
 
 (* This doesn't have a production rule: the lexer never generates it.
-   It is basically a phantom thing that is used only to make sure that unary
-   operators bind tighter than binary ops. *)
+   It is basically a phantom thing that we define below all the binary ops to
+   make sure that unary operators bind tighter than binary ops. *)
 %nonassoc PREFIX
 
 (* Keywords *)
