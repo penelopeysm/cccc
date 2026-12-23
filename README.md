@@ -17,13 +17,18 @@ So if you want to clone this locally, you may as well start using OxCaml.
 git clone --recurse-submodules git@github.com:penelopeysm/cccc.git
 
 # Create a local switch
-opam switch create . 5.2.0+ox --repos ox=git+https://github.com/oxcaml/opam-repository.git,default -y
+# (if you already have one, run `opam switch remove .` first)
+opam update --all
+opam switch create . 5.4.0+ox --repos ox=git+https://github.com/oxcaml/opam-repository.git,default -y
 
 # Then setup
 opam install . --deps-only
 eval $(opam env)
 dune build
 ```
+
+> [!NOTE]
+> One time when I tried to make the switch I had to add `--solver=builtin-0install` to get the dependency resolution to work. I don't know why.
 
 To develop, you might want to install extra tooling:
 
