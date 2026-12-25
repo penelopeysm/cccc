@@ -36,6 +36,9 @@ To develop, you might want to install extra tooling:
 opam install ocamlformat ocaml-lsp-server merlin utop
 ```
 
+# Testing
+
+The main tests in this project are the ones from the book's repo itself.
 There's a small shell script to run the tests:
 
 ```bash
@@ -54,6 +57,10 @@ then you can run, in place of it,
 ```
 ./runtests ARGS
 ```
+
+Apart from these, there are also some expect tests in the `test` directory.
+I don't know how much use I'll make of these, but they do exist.
+`dune build` will run these by default.
 
 # Web
 
