@@ -1,6 +1,6 @@
 open! Core
 
-type t = int [@@deriving equal, sexp]
+type t = int [@@deriving equal, sexp_of]
 
 let create n = if n >= 0 then Ok n else error_s [%message "" (n : int)]
 let create_exn n = Or_error.ok_exn (create n)
