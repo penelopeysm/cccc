@@ -1,0 +1,5 @@
+(alias
+ (name default)
+ (deps
+  (alias_rec all)
+  (alias_rec runtest)))

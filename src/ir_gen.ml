@@ -1,5 +1,4 @@
 open! Core
-open! Import
 
 (* IR generation from AST. Because the IR is linear, we need to essentially continually
    append instructions to the end of the list. We achieve this using a builder module that

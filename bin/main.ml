@@ -48,8 +48,7 @@ let main
   : unit
   =
   In_channel.with_open_text input_fname (fun inx ->
-    let lexbuf = Lexing.from_channel inx in
-    let ast = Parser.programme Lexer.read lexbuf in
+    let ast = Parse.parse (Lexing.from_channel inx) in
     if dump_ast
     then (
       let buf = Ast.Pp.pp ast in

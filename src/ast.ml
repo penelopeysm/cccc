@@ -1,7 +1,6 @@
 open! Core
-open! Import
 
-type identifier = Identifier of { name : string }
+type identifier = Identifier of { name : string } [@@deriving sexp_of]
 
 let get_identifier_name (Identifier { name }) : string = name
 
@@ -10,6 +9,7 @@ type unary_operator =
   | Minus
   | Complement
   | LogicalNot
+[@@deriving sexp_of]
 
 type binary_operator =
   | Add
@@ -30,6 +30,7 @@ type binary_operator =
   | Greater
   | LessEqual
   | GreaterEqual
+[@@deriving sexp_of]
 
 type exp =
   | IntLiteral of { value : int }
@@ -42,16 +43,18 @@ type exp =
       ; left_operand : exp
       ; right_operand : exp
       }
+[@@deriving sexp_of]
 
-type statement = Return of { return_value : exp }
+type statement = Return of { return_value : exp } [@@deriving sexp_of]
 
 type func =
   | Function of
       { name : identifier
       ; body : statement
       }
+[@@deriving sexp_of]
 
-type t = Programme of { entry : func }
+type t = Programme of { entry : func } [@@deriving sexp_of]
 
 module Pp : sig
   val pp : t -> Buffer.t

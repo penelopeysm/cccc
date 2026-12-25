@@ -1,5 +1,4 @@
 open! Core
-open! Import
 
 module Fix_pseudo = struct
   type t =

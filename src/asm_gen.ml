@@ -1,5 +1,4 @@
 open! Core
-open! Import
 
 let asm_of_var = function
   | Ir.Var { identifier } -> Asm.PseudoRegister identifier

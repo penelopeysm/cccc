@@ -1,5 +1,4 @@
 open! Core
-open! Import
 
 type var = Var of { identifier : string }
 
