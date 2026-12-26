@@ -2,7 +2,7 @@
 
 open! Core
 
-type t [@@deriving equal, sexp_of]
+type t [@@deriving equal, sexp_of, to_string]
 
 val create : int -> t Or_error.t
 val create_exn : int -> t

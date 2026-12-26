@@ -39,12 +39,12 @@ let main ~input_fname ~output_fname ~dump_ast ~dump_ir ~stage =
    | Cccc_execs_shared.Compilation_stage.Tacky -> exit 0
    | Parse | Full -> ());
   let asm = Asm_gen.asm_of_ir ir in
+  let asm_text = Asm.emit asm in
   (* Check that ASM is valid *)
-  if not (Asm.Validate.validate asm)
+  if not (Asm.validate asm)
   then (
-    print_with_box [ `Red ] ~title:"Invalid Assembly" (Asm.Emit.string_of_asm asm);
+    print_with_box [ `Red ] ~title:"Invalid Assembly" asm_text;
     exit 1);
-  let asm_text = Asm.Emit.string_of_asm asm in
   match output_fname with
   | Some fname -> Out_channel.write_all fname ~data:asm_text
   | None -> print_string asm_text

@@ -14,7 +14,7 @@ let compile_source source =
   |> Parse.parse_exn
   |> Ir_builder.of_ast
   |> Asm_gen.asm_of_ir
-  |> Asm.Emit.string_of_asm
+  |> Asm.emit
   |> String.rstrip
   |> Js.string
 ;;
