@@ -67,7 +67,7 @@ type instruction =
 
 type func =
   | Function of
-      { name : string
+      { name : Identifier.t
       ; insts : instruction list
       }
 
@@ -190,6 +190,7 @@ end = struct
       (* On macOS, x86 symbol names are prefixed with underscores -- not necessary on
          Linux *)
       let mangled_name =
+        let name = Identifier.to_string name in
         match Os.current_os with
         | MacOS -> "_" ^ name
         | Linux | Unknown -> name
@@ -286,13 +287,17 @@ end = struct
     | AllocateStack { size } -> true
   ;;
 
-  let validate_instruction_with_reporting (fn_name : string) (inst : instruction) : bool =
+  let validate_instruction_with_reporting (fn_name : Identifier.t) (inst : instruction)
+    : bool
+    =
     let result = validate_instruction inst in
     if not result
     then
       eprint_s
         [%message
-          "Invalid instruction in function" (fn_name : string) (inst : instruction)];
+          "Invalid instruction in function"
+            ~name:(Identifier.to_string fn_name : string)
+            ~instruction:(inst : instruction)];
     result
   ;;
 

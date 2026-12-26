@@ -38,7 +38,7 @@ type instruction =
 
 type func =
   | Func of
-      { name : string
+      { name : Identifier.t
       ; insts : instruction list
       }
 
@@ -117,7 +117,7 @@ end = struct
   let pp_func (buf : Buffer.t) (indent_level : int) = function
     | Func { name; insts } ->
       add_indent buf indent_level;
-      Buffer.add_string buf ("func " ^ name ^ ":\n");
+      Buffer.add_string buf ("func " ^ Identifier.to_string name ^ ":\n");
       List.iter ~f:(fun inst -> pp_instruction buf (indent_level + 1) inst) insts
   ;;
 

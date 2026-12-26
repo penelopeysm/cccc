@@ -13,8 +13,6 @@ let%expect_test "test" =
   [%expect
     {|
     (Programme
-     (entry
-      (Function (name (Identifier (name main)))
-       (body (Return (return_value (IntLiteral (value 2))))))))
+     (entry ((name main) (body (Return (return_value (IntLiteral (value 2))))))))
     |}]
 ;;

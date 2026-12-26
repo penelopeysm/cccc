@@ -31,38 +31,38 @@ end
    might be used in a later instruction). This works nicely for expressions; we haven't
    yet gotten to statements! *)
 
-let rec lower_exp (exp : Ast.exp) (b : Builder.t) : Ir.value =
+let rec lower_exp (exp : Ast.Expression.t) (b : Builder.t) : Ir.value =
   match exp with
-  | Ast.IntLiteral { value } -> Ir.Constant value
-  | Ast.UnaryOp { op; operand } ->
+  | Ast.Expression.IntLiteral { value } -> Ir.Constant value
+  | UnaryOp { op; operand } ->
     let operand_value = lower_exp operand b in
     let dst_var = Builder.make_temp_var b in
     let ir_op =
       match op with
-      | Ast.Minus -> Ir.Minus
-      | Ast.Complement -> Ir.Complement
-      | Ast.Decrement -> failwith "not implemented: chapter 5 extra credit"
-      | Ast.LogicalNot -> failwith "not implemented: chapter 4"
+      | Ast.Unary_operator.Minus -> Ir.Minus
+      | Complement -> Ir.Complement
+      | Decrement -> failwith "not implemented: chapter 5 extra credit"
+      | LogicalNot -> failwith "not implemented: chapter 4"
     in
     let new_op = Ir.UnaryOp { op = ir_op; src = operand_value; dst = dst_var } in
     Builder.cat_inst new_op b;
     Ir.Variable dst_var
-  | Ast.BinaryOp { op; left_operand; right_operand } ->
+  | BinaryOp { op; left_operand; right_operand } ->
     let operand_left_value = lower_exp left_operand b in
     let operand_right_value = lower_exp right_operand b in
     let dst_var = Builder.make_temp_var b in
     let ir_op =
       match op with
-      | Ast.Add -> Ir.Add
-      | Ast.Subtract -> Ir.Subtract
-      | Ast.Multiply -> Ir.Multiply
-      | Ast.Divide -> Ir.Divide
-      | Ast.Modulo -> Ir.Modulo
-      | Ast.BitwiseAnd -> Ir.BitwiseAnd
-      | Ast.BitwiseOr -> Ir.BitwiseOr
-      | Ast.BitwiseXor -> Ir.BitwiseXor
-      | Ast.ShiftLeft -> Ir.ShiftLeft
-      | Ast.ShiftRight -> Ir.ShiftRight
+      | Ast.Binary_operator.Add -> Ir.Add
+      | Subtract -> Ir.Subtract
+      | Multiply -> Ir.Multiply
+      | Divide -> Ir.Divide
+      | Modulo -> Ir.Modulo
+      | BitwiseAnd -> Ir.BitwiseAnd
+      | BitwiseOr -> Ir.BitwiseOr
+      | BitwiseXor -> Ir.BitwiseXor
+      | ShiftLeft -> Ir.ShiftLeft
+      | ShiftRight -> Ir.ShiftRight
       | _ -> failwith "not implemented: chapter 4"
     in
     let new_op =
@@ -77,19 +77,18 @@ let rec lower_exp (exp : Ast.exp) (b : Builder.t) : Ir.value =
     Ir.Variable dst_var
 ;;
 
-let lower_statement (stmt : Ast.statement) : Ir.instruction list =
+let lower_statement (stmt : Ast.Statement.t) : Ir.instruction list =
   let b = Builder.create () in
   match stmt with
-  | Ast.Return { return_value } ->
+  | Ast.Statement.Return { return_value } ->
     let retval = lower_exp return_value b in
     let return_op = Ir.Return { src = retval } in
     Builder.cat_inst return_op b;
     Builder.get_insts b
 ;;
 
-let lower_func = function
-  | Ast.Function { name; body } ->
-    Ir.Func { name = Ast.get_identifier_name name; insts = lower_statement body }
+let lower_func { Ast.Function.name; body } =
+  Ir.Func { name; insts = lower_statement body }
 ;;
 
 let ir_of_ast = function

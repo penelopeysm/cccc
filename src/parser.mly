@@ -70,10 +70,10 @@ programme:
   | f = func; EOF { Programme { entry = f } }
 
 func:
-  | INT; func_name = identifier; LEFT_PAREN; VOID; RIGHT_PAREN; LEFT_BRACE; stmt = statement; RIGHT_BRACE { Function{ name = func_name; body = stmt} }
+  | INT; func_name = identifier; LEFT_PAREN; VOID; RIGHT_PAREN; LEFT_BRACE; stmt = statement; RIGHT_BRACE { { name = func_name; body = stmt} }
 
 statement:
-  | RETURN; expr = expression; SEMICOLON { Return {return_value = expr} }
+  | RETURN; expr = expression; SEMICOLON { Ast.Statement.Return {return_value = expr} }
 
 expression:
   | i = INTLIT { IntLiteral { value = i}}
@@ -105,4 +105,4 @@ expression:
   | left_operand = expression; GREATER_EQUAL; right_operand = expression { BinaryOp { op = GreaterEqual; left_operand; right_operand } }
 
 identifier:
-  | id = IDENTIFIER { Identifier { name = id} }
+  | id = IDENTIFIER { Identifier.of_string id }
