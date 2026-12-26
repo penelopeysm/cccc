@@ -1,9 +1,15 @@
 (executable
  (public_name cccc)
- (name main)
- (libraries cccc climate ANSITerminal))
+ (name compiler)
+ (modules compiler)
+ (libraries cccc_execs_shared cccc core_unix textutils.console core_unix.command_unix)
+ (preprocess (pps ppx_jane))
+ )
 
 (executable
  (public_name ccccd)
  (name driver)
- (libraries climate unix))
+ (modules driver)
+ (libraries cccc_execs_shared core_unix core_unix.sys_unix core_unix.command_unix)
+ (preprocess (pps ppx_jane))
+ )

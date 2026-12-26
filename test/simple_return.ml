@@ -8,7 +8,7 @@ int main(void) {
 |}
 
 let%expect_test "test" =
-  let ast = Parse.parse (Lexing.from_string prog) in
+  let ast = Parse.parse_exn (Lexing.from_string prog) in
   print_s [%sexp (ast : Ast.t)];
   [%expect
     {|

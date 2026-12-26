@@ -1,0 +1,5 @@
+(library
+ (name cccc_execs_shared)
+ (libraries core)
+ (preprocess
+  (pps ppx_jane)))

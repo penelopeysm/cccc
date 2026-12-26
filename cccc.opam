@@ -14,10 +14,9 @@ depends: [
   "dune" {>= "3.22"}
   "ocaml"
   "menhir" {>= "20180523"}
-  "ANSITerminal"
-  "climate"
+  "textutils"
   "js_of_ocaml"
-  "core" {>= "0.18"}
+  "core_unix" {>= "0.18"}
   "odoc" {with-doc}
 ]
 build: [
