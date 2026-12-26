@@ -12,7 +12,7 @@ let compile_source source =
   (* CR-someday pyong: use [parse] instead of [parse_exn] as that gives us a better chance
      to handle errors gracefully *)
   |> Parse.parse_exn
-  |> Ir_gen.ir_of_ast
+  |> Ir_builder.of_ast
   |> Asm_gen.asm_of_ir
   |> Asm.Emit.string_of_asm
   |> String.rstrip

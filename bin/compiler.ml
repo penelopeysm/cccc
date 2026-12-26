@@ -32,11 +32,9 @@ let main ~input_fname ~output_fname ~dump_ast ~dump_ir ~stage =
   (match stage with
    | Cccc_execs_shared.Compilation_stage.Parse -> exit 0
    | Tacky | Full -> ());
-  let ir = Ir_gen.ir_of_ast ast in
+  let ir = Ir_builder.of_ast ast in
   if dump_ir
-  then (
-    let buf = Ir.Pp.pp ir in
-    print_with_box [ `Blue ] ~title:"IR" (Buffer.contents buf));
+  then print_with_box [ `Blue ] ~title:"IR" (Sexp.to_string_hum [%sexp (ir : Ir.t)]);
   (match stage with
    | Cccc_execs_shared.Compilation_stage.Tacky -> exit 0
    | Parse | Full -> ());
