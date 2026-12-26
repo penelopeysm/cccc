@@ -2,28 +2,28 @@ open! Core
 
 module Fix_pseudo = struct
   type t =
-    { (* NOTE: this maps pseudoregister names to POSITIVE values *)
-      mutable pseudos_to_stackpos : Natural.t String.Map.t
+    { pseudos_to_stackpos : Natural.t Ir.Variable_name.Table.t
     ; mutable required_stack_space : Natural.t
     }
 
-  let create () : t =
-    { pseudos_to_stackpos = String.Map.empty; required_stack_space = Natural.zero }
+  let create () =
+    { pseudos_to_stackpos = Ir.Variable_name.Table.create ()
+    ; required_stack_space = Natural.zero
+    }
   ;;
 
   let fix_operand t op =
     match op with
-    | Asm.Operand.PseudoRegister nm ->
-      (match Map.find t.pseudos_to_stackpos nm with
-       | None ->
-         let sz = Natural.create_exn 4 in
-         (* increment before adding the memory location *)
-         t.required_stack_space <- Natural.(t.required_stack_space + sz);
-         let positive_stackval = t.required_stack_space in
-         t.pseudos_to_stackpos
-         <- Map.set t.pseudos_to_stackpos ~key:nm ~data:positive_stackval;
-         Asm.Operand.Stack positive_stackval
-       | Some positive_stackval -> Asm.Operand.Stack positive_stackval)
+    | Asm.Operand.PseudoRegister name ->
+      let positive_stackval =
+        Hashtbl.find_or_add t.pseudos_to_stackpos name ~default:(fun () ->
+          (* For now, the only values we have are (32-bit) ints *)
+          let int32_size = Natural.create_exn 4 in
+          (* increment before adding the memory location *)
+          t.required_stack_space <- Natural.(t.required_stack_space + int32_size);
+          t.required_stack_space)
+      in
+      Asm.Operand.Stack positive_stackval
     | _ -> op
   ;;
 end
@@ -44,9 +44,7 @@ let fix_inst t inst =
 (* Fixes up the instruction list to replace pseudoregisters with stack locations.
    Additionally returns the amount of stack space that is required to hold all the values
    that were previously stored in pseudoregisters. *)
-let replace_pseudoregisters (insts : Asm.Instruction.t list)
-  : Asm.Instruction.t list * Natural.t
-  =
+let replace_pseudoregisters insts : Asm.Instruction.t list * Natural.t =
   let acc = Fix_pseudo.create () in
   (* NB: can't return this: (List.map (fun i -> fix_inst acc i) insts,
      acc.required_stack_space) because that evaluates the required stack space before the
@@ -59,11 +57,11 @@ let replace_pseudoregisters (insts : Asm.Instruction.t list)
     - movl, add, sub, imul memory <=> memory
     - imul reg/mem/imm <=> memory
     - idiv with immediate value *)
-let fix_invalid_insts (insts : Asm.Instruction.t list) : Asm.Instruction.t list =
-  let rec f (inst : Asm.Instruction.t) : Asm.Instruction.t list =
+let fix_invalid_insts insts =
+  let rec f inst =
     match inst with
     | Asm.Instruction.Movl { src = Stack s1; dst = Stack s2 } ->
-      [ Movl { src = Stack s1; dst = Register R10 }
+      [ Asm.Instruction.Movl { src = Stack s1; dst = Register R10 }
       ; Movl { src = Register R10; dst = Stack s2 }
       ]
     | Binary { op; left = Stack s1; dst = Stack s2 } ->
@@ -88,4 +86,14 @@ let fix_invalid_insts (insts : Asm.Instruction.t list) : Asm.Instruction.t list 
     | _ -> [ inst ]
   in
   List.concat_map ~f insts
+;;
+
+let fix insts =
+  let insts, stack_size = replace_pseudoregisters insts in
+  let insts =
+    if Natural.is_zero stack_size
+    then insts
+    else Asm.Instruction.AllocateStack { size = stack_size } :: insts
+  in
+  fix_invalid_insts insts
 ;;

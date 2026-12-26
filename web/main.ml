@@ -13,7 +13,7 @@ let compile_source source =
      to handle errors gracefully *)
   |> Parse.parse_exn
   |> Ir_builder.of_ast
-  |> Asm_gen.asm_of_ir
+  |> Asm_builder.of_ir
   |> Asm.emit
   |> String.rstrip
   |> Js.string
