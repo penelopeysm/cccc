@@ -22,7 +22,7 @@ let of_instruction = function
   | BinaryOp { op; left; right; dst } ->
     let addsubmul_helper asm_op =
       [ Asm.Instruction.Movl { src = of_value left; dst = of_var dst }
-      ; Binary { op = asm_op; left = of_value right; dst = of_var dst }
+      ; Binary { op = asm_op; src = of_value right; dst = of_var dst }
       ]
     in
     let divmod_helper result_register =
@@ -41,14 +41,14 @@ let of_instruction = function
         | Ir.Value.Constant immediate ->
           (* Easy peasy, just emit as-is *)
           [ Asm.Instruction.Binary
-              { op = asm_op; left = Asm.Operand.Immediate immediate; dst = of_var dst }
+              { op = asm_op; src = Asm.Operand.Immediate immediate; dst = of_var dst }
           ]
         | Variable _ ->
           (* This is more complicated because SAL/SAR only work on the CL register (which
              is the lowest 8 bits of CX) *)
           [ Asm.Instruction.Movl { src = of_value right; dst = Asm.Operand.Register CX }
           ; Asm.Instruction.Binary
-              { op = asm_op; left = Asm.Operand.Register CX; dst = of_var dst }
+              { op = asm_op; src = Asm.Operand.Register CX; dst = of_var dst }
           ]
       in
       first_inst :: remaining_insts

@@ -1,6 +1,6 @@
 (library
  (name cccc)
- (libraries cccc_kernel core textutils.console)
+ (libraries cccc_kernel core_unix core_unix.filename_unix core textutils.console)
  (preprocess
   (pps ppx_jane)))
 

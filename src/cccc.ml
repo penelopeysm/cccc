@@ -57,7 +57,7 @@ let is_arm_mac () =
   String.equal (String.strip r) "arm64"
 ;;
 
-let clang_command () = if is_arm_mac () then "clang -arch x86_64" else "clang"
+let get_clang_command () = if is_arm_mac () then "clang -arch x86_64" else "clang"
 
 module For_testing = struct
   type output =
@@ -90,7 +90,7 @@ module For_testing = struct
     let temp_dir = Filename_unix.temp_dir "cccc" "" in
     let exec_fname = Filename.concat temp_dir "temp" |> Filename.quote in
     let assemble_and_link_command =
-      sprintf "%s -x assembler - -o %s" (clang_command ()) exec_fname
+      sprintf "%s -x assembler - -o %s" (get_clang_command ()) exec_fname
     in
     let { exit_or_signal; stdout = _; stderr = err } =
       execute_command ~stdin:asm assemble_and_link_command

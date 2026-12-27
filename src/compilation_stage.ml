@@ -1,5 +1,4 @@
 open! Core
-open Cccc_kernel
 
 type t =
   | Parse

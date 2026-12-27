@@ -127,34 +127,37 @@ module Binary_operator = struct
     | Sar -> "sarl"
   ;;
 
-  let validate t left dst =
+  let validate t src dst =
     let open Or_error.Let_syntax in
     let t_str = emit t in
-    let%bind () = Operand.validate_not_pseudoregister left in
+    let%bind () = Operand.validate_not_pseudoregister src in
     let%bind () = Operand.validate_not_pseudoregister dst in
     let%bind () =
       Operand.validate_is_reg_or_mem dst ~description:[%string "`%{t_str}` destination"]
     in
-    (* can't do mem to mem *)
     let%bind () =
-      match left, dst with
+      match src, dst with
       | Stack _, Stack _ ->
         Or_error.error_s
           [%message
-            "cannot `%{t_str}` from memory to memory" (left : Operand.t) (dst : Operand.t)]
+            "binary operands can't both be memory"
+              ~op:(t : t)
+              (src : Operand.t)
+              (dst : Operand.t)]
       | _ -> Ok ()
     in
     (* and now for operation-specific constraints *)
     match t with
     | Add | Sub | And | Or | Xor -> Ok ()
     | Sal | Sar ->
-      if [%equal: Operand.t] left (Register CX) || Operand.is_imm left
+      if [%equal: Operand.t] src (Register CX) || Operand.is_imm src
       then Ok ()
       else
         Or_error.error_s
           [%message
-            "`%{t_str}` shift amount must be in CL or an immediate"
-              ~shift_amount:(left : Operand.t)]
+            "shift amount must be in CL or an immediate"
+              ~op:(t : t)
+              ~shift_amount:(src : Operand.t)]
     | Imul ->
       if Operand.is_reg dst
       then Ok ()
@@ -177,7 +180,7 @@ module Instruction = struct
         }
     | Binary of
         { op : Binary_operator.t
-        ; left : Operand.t
+        ; src : Operand.t
         ; dst : Operand.t
         }
     | Cdq
@@ -205,7 +208,7 @@ module Instruction = struct
       Operand.validate_is_reg_or_mem
         target
         ~description:[%string "`%{Unary_operator.emit op}` target"]
-    | Binary { op; left; dst } -> Binary_operator.validate op left dst
+    | Binary { op; src; dst } -> Binary_operator.validate op src dst
     | Idivl { divisor } ->
       Operand.validate_is_reg_or_mem divisor ~description:"`idivl` divisor"
     | AllocateStack { size } -> Ok ()
@@ -224,15 +227,15 @@ module Instruction = struct
         "ret"
       ]
     | Unary { op; target } -> [ [%string "%{Unary_operator.emit op} %{dword target}"] ]
-    | Binary { op; left; dst } ->
-      let left_sz =
+    | Binary { op; src; dst } ->
+      let size =
         match op with
         | Sal | Sar -> Register.Size.Byte
         | _ -> Register.Size.DWord
       in
-      let left_str = Operand.emit left ~size:left_sz in
+      let src_str = Operand.emit src ~size in
       let dst_str = dword dst in
-      [ [%string "%{Binary_operator.emit op} %{left_str}, %{dst_str}"] ]
+      [ [%string "%{Binary_operator.emit op} %{src_str}, %{dst_str}"] ]
     | Cdq -> [ "cdq" ]
     | Idivl { divisor } -> [ [%string "idivl %{dword divisor}"] ]
     | AllocateStack { size } -> [ [%string "subq $%{size#Natural}, %rsp"] ]

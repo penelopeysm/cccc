@@ -68,7 +68,7 @@ module Instruction : sig
         }
     | Binary of
         { op : Binary_operator.t
-        ; left : Operand.t
+        ; src : Operand.t
         ; dst : Operand.t
         }
     | Cdq

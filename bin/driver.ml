@@ -1,10 +1,5 @@
 open! Core
 
-let print_usage_and_exit exec_name =
-  eprintf "Usage: %s <file.c>\n" (Filename.basename exec_name);
-  exit 1
-;;
-
 let remove_if_exists fname =
   match Sys_unix.file_exists fname with
   | `Yes -> Sys_unix.remove fname
@@ -27,8 +22,7 @@ let try_compilation_stage ~command ~stage_name ~cleanup =
 
 let main ~fname ~run ~dump_ast ~dump_ir ~stage ~use_clang =
   let open Or_error.Let_syntax in
-  let is_arm = Cccc.is_arm_mac () in
-  let clang_command = if is_arm then "clang -arch x86_64" else "clang" in
+  let clang_command = Cccc.get_clang_command () in
   (* Preprocess *)
   let preproc_fname = replace_extension fname ~new_extension:".i" in
   let preproc_command =
@@ -76,7 +70,7 @@ let main ~fname ~run ~dump_ast ~dump_ir ~stage ~use_clang =
     let executable_fname, _ext = Filename.split_extension fname in
     let link_command =
       sprintf
-        "%s -arch x86_64 %s -o %s"
+        "%s %s -o %s"
         clang_command
         (Filename.quote assembly_fname)
         (Filename.quote executable_fname)
@@ -91,12 +85,7 @@ let main ~fname ~run ~dump_ast ~dump_ir ~stage ~use_clang =
     remove_if_exists preproc_fname;
     remove_if_exists assembly_fname;
     (* Optionally run the executable *)
-    let run_command =
-      let executable_fname = Filename.quote executable_fname in
-      if is_arm
-      then Printf.sprintf "arch -x86_64 %s" executable_fname
-      else executable_fname
-    in
+    let run_command = Filename.quote executable_fname in
     let exit_code = if run then Sys_unix.command run_command else 0 in
     Ok exit_code
 ;;

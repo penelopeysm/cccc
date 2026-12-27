@@ -37,8 +37,8 @@ let fix_inst t inst =
   | Movl { src; dst } -> Movl { src = fix_operand t src; dst = fix_operand t dst }
   | Unary { op; target } -> Unary { op; target = fix_operand t target }
   | Idivl { divisor } -> Idivl { divisor = fix_operand t divisor }
-  | Binary { op; left; dst } ->
-    Binary { op; left = fix_operand t left; dst = fix_operand t dst }
+  | Binary { op; src; dst } ->
+    Binary { op; src = fix_operand t src; dst = fix_operand t dst }
 ;;
 
 (* Fixes up the instruction list to replace pseudoregisters with stack locations.
@@ -64,20 +64,20 @@ let fix_invalid_insts insts =
       [ Asm.Instruction.Movl { src = Stack s1; dst = Register R10 }
       ; Movl { src = Register R10; dst = Stack s2 }
       ]
-    | Binary { op; left = Stack s1; dst = Stack s2 } ->
+    | Binary { op; src = Stack s1; dst = Stack s2 } ->
       (* binary operations don't work with memory <=> memory, so we move the first of them
          into a scratch register *)
       Movl { src = Stack s1; dst = Register R10 }
       (* The following binary operation might still have to be fixed, for example if it's
          an imul which can't take a memory destination as the destination. Easy fix: just
          recursively call f. *)
-      :: f (Binary { op; left = Register R10; dst = Stack s2 })
-    | Binary { op; left; dst = Stack s } ->
+      :: f (Binary { op; src = Register R10; dst = Stack s2 })
+    | Binary { op; src; dst = Stack s } ->
       (* this branch targets imul with a memory destination *)
       (match op with
        | Imul ->
          [ Movl { src = Stack s; dst = Register R11 }
-         ; Binary { op; left; dst = Register R11 }
+         ; Binary { op; src; dst = Register R11 }
          ; Movl { src = Register R11; dst = Stack s }
          ]
        | _ -> [ inst ])

@@ -1,6 +1,4 @@
 open! Core
-open Cccc
-open Console
 
 let main ~input_fname ~output_fname ~dump_ast ~dump_ir ~stage =
   let open Or_error.Let_syntax in

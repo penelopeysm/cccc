@@ -5,7 +5,7 @@ module Compilation_stage = Compilation_stage
 val parse : string -> Cccc_kernel.Ast.t Or_error.t
 val ir : string -> Cccc_kernel.Ir.t Or_error.t
 val compile : ?dump_ast:bool -> ?dump_ir:bool -> string -> string Or_error.t
-val is_arm_mac : unit -> bool
+val get_clang_command : unit -> string
 
 module For_testing : sig
   type output =
