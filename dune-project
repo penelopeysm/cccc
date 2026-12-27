@@ -25,4 +25,6 @@
 
 (using menhir 3.0)
 
+(implicit_transitive_deps false)
+
 ; See the complete stanza docs at https://dune.readthedocs.io/en/stable/reference/dune-project/index.html

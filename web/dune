@@ -1,7 +1,7 @@
 (executable
  (name main)
  (modes js)
- (libraries cccc_kernel core_kernel js_of_ocaml))
+ (libraries cccc_kernel core js_of_ocaml))
 
 (rule
  (deps main.bc.js)

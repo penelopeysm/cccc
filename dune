@@ -3,5 +3,6 @@
  (deps
   (alias_rec all)
   (alias_rec runtest)
+  (alias_rec unused-libs)
   (file web/main.js)
   ))
