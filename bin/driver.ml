@@ -17,106 +17,105 @@ let replace_extension filename ~new_extension =
 ;;
 
 let try_compilation_stage ~command ~stage_name ~cleanup =
-  let exit_code = Sys_unix.command command in
-  if exit_code <> 0
-  then (
-    eprintf "Error: %s failed with exit code %d\n" stage_name exit_code;
+  match Sys_unix.command command with
+  | 0 -> Ok ()
+  | exit_code ->
     List.iter ~f:remove_if_exists cleanup;
-    exit exit_code)
+    Or_error.error_s
+      [%message "compilation failed" (stage_name : string) (exit_code : int)]
 ;;
 
-let is_arm_mac () =
-  let chn = Core_unix.open_process_in "arch 2>/dev/null" in
-  let r = In_channel.input_all chn in
-  In_channel.close chn;
-  String.equal (String.strip r) "arm64"
-;;
-
-let main ~fname ~retain_assembly ~run ~dump_ast ~dump_ir ~stage =
-  (* Get name of preprocessed file *)
+let main ~fname ~run ~dump_ast ~dump_ir ~stage ~use_clang =
+  let open Or_error.Let_syntax in
+  let is_arm = Cccc.is_arm_mac () in
+  let clang_command = if is_arm then "clang -arch x86_64" else "clang" in
+  (* Preprocess *)
   let preproc_fname = replace_extension fname ~new_extension:".i" in
   let preproc_command =
-    Printf.sprintf
-      "clang -E -P %s -o %s"
+    sprintf
+      "%s -E -P %s -o %s"
+      clang_command
       (Filename.quote fname)
       (Filename.quote preproc_fname)
   in
-  try_compilation_stage
-    ~command:preproc_command
-    ~stage_name:"Preprocessing"
-    ~cleanup:[ preproc_fname ];
-  let is_arm = is_arm_mac () in
+  let%bind () =
+    try_compilation_stage
+      ~command:preproc_command
+      ~stage_name:"Preprocessing"
+      ~cleanup:[ preproc_fname ]
+  in
+  (* Compile *)
   let assembly_fname = replace_extension fname ~new_extension:".s" in
-  (* Uncomment this to use clang *)
-  (* let compiler_command = (Printf.sprintf "clang -S -O %s -o %s" preproc_fname assembly_fname) in *)
-
-  (* Or use our own compiler! *)
-  let extra_flags =
-    List.filter_map
-      ~f:Fn.id
-      [ (if dump_ast then Some "-dump-ast" else None)
-      ; (if dump_ir then Some "-dump-ir" else None)
-      ; (match stage with
-         | Cccc_execs_shared.Compilation_stage.Parse -> Some "-parse"
-         | Tacky -> Some "-tacky"
-         | Full -> None)
-      ]
+  let%bind () =
+    if use_clang
+    then (
+      let compiler_command =
+        sprintf "%s -S -O %s -o %s" clang_command preproc_fname assembly_fname
+      in
+      try_compilation_stage
+        ~command:compiler_command
+        ~stage_name:"Compilation"
+        ~cleanup:[ preproc_fname; assembly_fname ])
+    else (
+      (* use cccc! *)
+      let%bind file_contents =
+        Or_error.try_with (fun () -> In_channel.read_all preproc_fname)
+      in
+      remove_if_exists preproc_fname;
+      match stage with
+      | Cccc.Compilation_stage.Parse -> Cccc.parse file_contents |> Or_error.ignore_m
+      | Tacky -> Cccc.ir file_contents |> Or_error.ignore_m
+      | Full ->
+        let%map asm_text = Cccc.compile ~dump_ast ~dump_ir file_contents in
+        Out_channel.write_all assembly_fname ~data:asm_text)
   in
-  let extra_flags_string = String.concat ~sep:" " extra_flags in
-  let compiler_command =
-    Printf.sprintf
-      "dune exec cccc -- %s -o %s %s"
-      (Filename.quote preproc_fname)
-      (Filename.quote assembly_fname)
-      extra_flags_string
-  in
-  try_compilation_stage
-    ~command:compiler_command
-    ~stage_name:"Compilation"
-    ~cleanup:[ preproc_fname; assembly_fname ];
-  (* If we are just testing the parser or IR generation, don't need to then assemble *)
-  (match stage with
-   | Cccc_execs_shared.Compilation_stage.Parse | Tacky -> exit 0
-   | Full -> ());
-  (* Run the assembler and linker in one shot *)
-  let executable_fname, _ext = Filename.split_extension fname in
-  let link_command =
-    if is_arm
-    then
-      Printf.sprintf
-        "clang -arch x86_64 %s -o %s"
+  match stage with
+  | Cccc.Compilation_stage.Parse | Tacky -> Ok 0
+  | Full ->
+    (* Run the assembler and linker in one shot *)
+    let executable_fname, _ext = Filename.split_extension fname in
+    let link_command =
+      sprintf
+        "%s -arch x86_64 %s -o %s"
+        clang_command
         (Filename.quote assembly_fname)
         (Filename.quote executable_fname)
-    else
-      Printf.sprintf
-        "clang %s -o %s"
-        (Filename.quote assembly_fname)
-        (Filename.quote executable_fname)
-  in
-  try_compilation_stage
-    ~command:link_command
-    ~stage_name:"Assembling and linking"
-    ~cleanup:[ preproc_fname; assembly_fname; executable_fname ];
-  (* Clean up intermediate files *)
-  remove_if_exists preproc_fname;
-  if not retain_assembly then remove_if_exists assembly_fname;
-  (* Optionally run the executable *)
-  let run_command =
-    if is_arm then Printf.sprintf "arch -x86_64 %s" executable_fname else executable_fname
-  in
-  if run then exit (Sys_unix.command run_command) else exit 0
+    in
+    let%bind () =
+      try_compilation_stage
+        ~command:link_command
+        ~stage_name:"Assembling and linking"
+        ~cleanup:[ preproc_fname; assembly_fname; executable_fname ]
+    in
+    (* Clean up intermediate files *)
+    remove_if_exists preproc_fname;
+    remove_if_exists assembly_fname;
+    (* Optionally run the executable *)
+    let run_command =
+      let executable_fname = Filename.quote executable_fname in
+      if is_arm
+      then Printf.sprintf "arch -x86_64 %s" executable_fname
+      else executable_fname
+    in
+    let exit_code = if run then Sys_unix.command run_command else 0 in
+    Ok exit_code
 ;;
 
 let command =
-  Command.basic
+  Command.basic_or_error
     ~summary:"ccccd: driver for cccc"
     (let%map_open.Command fname = anon ("FILE" %: string)
-     and retain_assembly = flag "a" no_arg ~doc:"Retain the generated assembly file"
      and run = flag "r" no_arg ~doc:"Run the executable after compilation"
      and dump_ast = flag "dump-ast" no_arg ~doc:"Dump the AST to stderr"
      and dump_ir = flag "dump-ir" no_arg ~doc:"Dump the IR to stderr"
-     and stage = Cccc_execs_shared.Compilation_stage.param in
-     fun () -> main ~fname ~retain_assembly ~run ~dump_ast ~dump_ir ~stage)
+     and use_clang =
+       flag "use-clang" no_arg ~doc:"Use clang instead of cccc for compilation"
+     and stage = Cccc.Compilation_stage.param in
+     fun () ->
+       let%map.Or_error exit_code =
+         main ~fname ~run ~dump_ast ~dump_ir ~stage ~use_clang
+       in
+       exit exit_code)
 ;;
 
 let () = Command_unix.run command

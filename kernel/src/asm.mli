@@ -85,5 +85,5 @@ end
 
 type t = Programme of { entry_point : Function.t }
 
-val emit : t -> string
-val validate : t -> bool
+val emit : t -> os:Os.t -> string
+val validate : t -> unit Or_error.t

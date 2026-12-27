@@ -2,7 +2,7 @@
  (public_name cccc)
  (name compiler)
  (modules compiler)
- (libraries cccc_execs_shared cccc core_unix textutils.console core_unix.command_unix)
+ (libraries cccc core_unix textutils.console core_unix.command_unix)
  (preprocess (pps ppx_jane))
  )
 
@@ -10,6 +10,6 @@
  (public_name ccccd)
  (name driver)
  (modules driver)
- (libraries cccc_execs_shared core_unix core_unix.sys_unix core_unix.command_unix)
+ (libraries cccc core_unix core_unix.sys_unix core_unix.command_unix)
  (preprocess (pps ppx_jane))
  )

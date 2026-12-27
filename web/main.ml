@@ -1,5 +1,5 @@
 open! Core
-open Cccc
+open Cccc_kernel
 open Js_of_ocaml
 
 let compile_source source =
@@ -14,7 +14,7 @@ let compile_source source =
   |> Parse.parse_exn
   |> Ir_builder.of_ast
   |> Asm_builder.of_ir
-  |> Asm.emit
+  |> Asm.emit ~os:Os.Linux
   |> String.rstrip
   |> Js.string
 ;;

@@ -55,15 +55,22 @@ module Operand = struct
     | Stack of Natural.t
   [@@deriving equal, sexp_of]
 
-  let is_reg_mem_or_imm = function
-    (* This basically means not a pseudoregister. *)
-    | PseudoRegister _ -> false
-    | _ -> true
+  let validate_not_pseudoregister t =
+    match t with
+    | PseudoRegister _ ->
+      Or_error.error_s [%message "pseudoregister not fixed up" (t : t)]
+    | _ -> Ok ()
   ;;
 
-  let is_reg_or_mem = function
-    | Register _ | Stack _ -> true
-    | _ -> false
+  let validate_is_reg_or_mem t ~description =
+    match t with
+    | Register _ | Stack _ -> Ok ()
+    | _ ->
+      Or_error.error_s
+        [%message
+          "operand must be a register or memory, not immediate"
+            (description : string)
+            (t : t)]
   ;;
 
   let is_reg = function
@@ -109,24 +116,6 @@ module Binary_operator = struct
     | Sar
   [@@deriving sexp_of]
 
-  let validate t left dst =
-    (* destination can't be an immediate *)
-    Operand.is_reg_mem_or_imm left
-    && Operand.is_reg_or_mem dst
-    (* can't do mem to mem *)
-    && (match left, dst with
-        | Stack _, Stack _ -> false
-        | _ -> true)
-    (* and now for operation-specific constraints *)
-    &&
-    match t with
-    | Add | Sub | And | Or | Xor -> true
-    (* SAL/SAR shift amount must either be in CL or an immediate *)
-    | Sal | Sar -> [%equal: Operand.t] left (Register CX) || Operand.is_imm left
-    (* imul destination must be a register *)
-    | Imul -> Operand.is_reg dst
-  ;;
-
   let emit = function
     | Add -> "addl"
     | Sub -> "subl"
@@ -136,6 +125,42 @@ module Binary_operator = struct
     | Xor -> "xorl"
     | Sal -> "sall"
     | Sar -> "sarl"
+  ;;
+
+  let validate t left dst =
+    let open Or_error.Let_syntax in
+    let t_str = emit t in
+    let%bind () = Operand.validate_not_pseudoregister left in
+    let%bind () = Operand.validate_not_pseudoregister dst in
+    let%bind () =
+      Operand.validate_is_reg_or_mem dst ~description:[%string "`%{t_str}` destination"]
+    in
+    (* can't do mem to mem *)
+    let%bind () =
+      match left, dst with
+      | Stack _, Stack _ ->
+        Or_error.error_s
+          [%message
+            "cannot `%{t_str}` from memory to memory" (left : Operand.t) (dst : Operand.t)]
+      | _ -> Ok ()
+    in
+    (* and now for operation-specific constraints *)
+    match t with
+    | Add | Sub | And | Or | Xor -> Ok ()
+    | Sal | Sar ->
+      if [%equal: Operand.t] left (Register CX) || Operand.is_imm left
+      then Ok ()
+      else
+        Or_error.error_s
+          [%message
+            "`%{t_str}` shift amount must be in CL or an immediate"
+              ~shift_amount:(left : Operand.t)]
+    | Imul ->
+      if Operand.is_reg dst
+      then Ok ()
+      else
+        Or_error.error_s
+          [%message "`imul` destination must be a register" (dst : Operand.t)]
   ;;
 end
 
@@ -160,27 +185,30 @@ module Instruction = struct
     | AllocateStack of { size : Natural.t }
   [@@deriving sexp_of]
 
-  let validate ?(report = false) t =
-    let result =
-      match t with
-      | Movl { src; dst } ->
-        Operand.is_reg_mem_or_imm src
-        && Operand.is_reg_or_mem dst
-        (* No memory to memory moves. *)
-        &&
-          (match src, dst with
-          | Stack _, Stack _ -> false
-          | _ -> true)
-      | Ret | Cdq -> true
-      (* notl and negl both take r/m *)
-      | Unary { op; target } -> Operand.is_reg_or_mem target
-      | Binary { op; left; dst } -> Binary_operator.validate op left dst
-      | Idivl { divisor } -> Operand.is_reg_or_mem divisor
-      | AllocateStack { size } -> true
-    in
-    if (not result) && report
-    then eprint_s [%message "Invalid instruction" ~instruction:(t : t)];
-    result
+  let validate t =
+    let open Or_error.Let_syntax in
+    match t with
+    | Movl { src; dst } ->
+      let%bind () = Operand.validate_not_pseudoregister src in
+      let%bind () = Operand.validate_not_pseudoregister dst in
+      let%bind () = Operand.validate_is_reg_or_mem dst ~description:"`movl` target" in
+      (match src, dst with
+       | Stack _, Stack _ ->
+         (* No memory to memory moves. *)
+         Or_error.error_s
+           [%message
+             "cannot `movl` from memory to memory" (src : Operand.t) (dst : Operand.t)]
+       | _ -> Ok ())
+    | Ret | Cdq -> Ok ()
+    (* notl and negl both take r/m *)
+    | Unary { op; target } ->
+      Operand.validate_is_reg_or_mem
+        target
+        ~description:[%string "`%{Unary_operator.emit op}` target"]
+    | Binary { op; left; dst } -> Binary_operator.validate op left dst
+    | Idivl { divisor } ->
+      Operand.validate_is_reg_or_mem divisor ~description:"`idivl` divisor"
+    | AllocateStack { size } -> Ok ()
   ;;
 
   let emit t =
@@ -217,14 +245,14 @@ module Function = struct
     ; insts : Instruction.t list
     }
 
-  let to_string { name; insts } =
+  let to_string { name; insts } ~os =
     (* indentation is actually optional, so only matters for readability *)
     let indent s = "   " ^ s in
     (* On macOS, x86 symbol names are prefixed with underscores -- not necessary on Linux *)
     let mangled_name =
       let name = Identifier.to_string name in
-      match Os.current_os with
-      | MacOS -> "_" ^ name
+      match os with
+      | Os.MacOS -> "_" ^ name
       | Linux | Unknown -> name
     in
     let header =
@@ -242,16 +270,16 @@ end
 
 type t = Programme of { entry_point : Function.t }
 
-let emit (Programme { entry_point }) =
+let emit (Programme { entry_point }) ~os =
   let disable_executable_stack =
-    match Os.current_os with
-    | Linux -> "\n  .section .note.GNU-stack,\"\",@progbits"
+    match os with
+    | Os.Linux -> "\n  .section .note.GNU-stack,\"\",@progbits"
     | MacOS | Unknown -> ""
   in
-  [%string "%{entry_point#Function}%{disable_executable_stack}\n"]
+  let entry_point_str = Function.to_string entry_point ~os in
+  [%string "%{entry_point_str}%{disable_executable_stack}\n"]
 ;;
 
 let validate (Programme { entry_point = { name; insts } }) =
-  let results = List.map ~f:(fun inst -> Instruction.validate ~report:true inst) insts in
-  List.for_all ~f:Fn.id results
+  List.map ~f:Instruction.validate insts |> Or_error.combine_errors_unit
 ;;

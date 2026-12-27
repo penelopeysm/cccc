@@ -1,18 +1,23 @@
 open! Core
-open Cccc
 
-let prog = {|
+let%expect_test "return 0" =
+  let prog = {|
+int main(void) {
+  return 0;
+}
+|} in
+  let output = Cccc.For_testing.run prog in
+  print_s [%sexp (output : Cccc.For_testing.output)];
+  [%expect {| ((exit_or_signal (Ok ())) (stdout "") (stderr "")) |}]
+;;
+
+let%expect_test "return constant" =
+  let prog = {|
 int main(void) {
   return 2;
 }
-|}
-
-let%expect_test "test" =
-  let ast = Parse.parse_exn (Lexing.from_string prog) in
-  print_s [%sexp (ast : Ast.t)];
-  [%expect
-    {|
-    (Programme
-     (entry ((name main) (body (Return (return_value (IntLiteral (value 2))))))))
-    |}]
+|} in
+  let output = Cccc.For_testing.run prog in
+  print_s [%sexp (output : Cccc.For_testing.output)];
+  [%expect {| ((exit_or_signal (Error (Exit_non_zero 2))) (stdout "") (stderr "")) |}]
 ;;

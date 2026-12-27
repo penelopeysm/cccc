@@ -1,13 +1,8 @@
 (library
  (name cccc)
- (libraries core)
+ (libraries cccc_kernel core textutils.console)
  (preprocess
   (pps ppx_jane)))
-
-(ocamllex lexer)
-
-(menhir
- (modules parser))
 
 (rule
  (target platform.ml)
